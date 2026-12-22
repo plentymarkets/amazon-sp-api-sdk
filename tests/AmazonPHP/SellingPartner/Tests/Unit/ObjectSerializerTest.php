@@ -19,6 +19,7 @@ use Plenty\AmazonPHP\SellingPartner\Model\FulfillmentInbound\TransportDetailInpu
 use Plenty\AmazonPHP\SellingPartner\Model\FulfillmentInbound\UnitOfMeasurement;
 use Plenty\AmazonPHP\SellingPartner\Model\FulfillmentInbound\UnitOfWeight;
 use Plenty\AmazonPHP\SellingPartner\Model\FulfillmentInbound\Weight;
+use Plenty\AmazonPHP\SellingPartner\Model\ListingsItems\Item;
 use Plenty\AmazonPHP\SellingPartner\Model\MerchantFulfillment\ShippingServiceOptions;
 use Plenty\AmazonPHP\SellingPartner\ObjectSerializer;
 use PHPUnit\Framework\TestCase;
@@ -174,6 +175,27 @@ JSON;
         );
 
         $this->assertSame(Status::SUCCESS, $label->getStatus()->toString());
+    }
+
+    public function test_deserialize_listings_item_with_attributes_as_object(): void
+    {
+        $item = ObjectSerializer::deserialize(
+            $this->configuration(),
+            '{"sku":"SKU-1","attributes":{"item_name":[{"value":"Rug","language_tag":"de_DE"}]}}',
+            Item::class,
+            []
+        );
+
+        $this->assertInstanceOf(\stdClass::class, $item->getAttributes());
+        $this->assertSame('Rug', $item->getAttributes()->item_name[0]->value);
+    }
+
+    public function test_deserialize_listings_item_with_empty_attributes_keeps_an_empty_json_object(): void
+    {
+        $item = ObjectSerializer::deserialize($this->configuration(), '{"sku":"SKU-1","attributes":{}}', Item::class, []);
+
+        $this->assertInstanceOf(\stdClass::class, $item->getAttributes());
+        $this->assertSame('{}', \json_encode($item->getAttributes()));
     }
 
     private function configuration(): Configuration

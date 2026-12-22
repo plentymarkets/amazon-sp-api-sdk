@@ -377,11 +377,42 @@ final class ObjectSerializer
             if (isset($data->{$instance::attributeMap()[$property]})) {
                 $propertyValue = self::castEmptyStringToNull($data->{$instance::attributeMap()[$property]}, $type);
 
-                $instance->{$propertySetter}(self::deserialize($configuration, $propertyValue, $type, null));
+                $instance->{$propertySetter}(
+                    self::matchSetterParameterType(
+                        $instance,
+                        $propertySetter,
+                        $type,
+                        self::deserialize($configuration, $propertyValue, $type, null)
+                    )
+                );
             }
         }
 
         return $instance;
+    }
+
+    /**
+     * Free-form `object` properties are deserialized to arrays, but some generated setters declare `?object`
+     * (e.g. ListingsItems\Item::setAttributes()), which makes PHP throw a TypeError for every non-empty payload.
+     * Hand the value over in the type the setter declares; setters that take an array (or a union) are untouched.
+     *
+     * @param mixed $value
+     *
+     * @return mixed
+     */
+    private static function matchSetterParameterType(object $instance, string $setter, string $type, $value)
+    {
+        if ($type !== 'object' || !\is_array($value)) {
+            return $value;
+        }
+
+        $parameterType = (new \ReflectionMethod($instance, $setter))->getParameters()[0]?->getType();
+
+        if ($parameterType instanceof \ReflectionNamedType && $parameterType->getName() === 'object') {
+            return (object) $value;
+        }
+
+        return $value;
     }
 
     /**
